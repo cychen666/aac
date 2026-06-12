@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AAC 智慧互動式溝通板系統</title>
+    <!-- 使用 Tailwind CSS 提供高品質的現代介面設計 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+            user-select: none; /* 防止誤觸長按選取文字 */
+        }
+        /* 針對 AAC 觸控設計的大尺寸按鍵特效 */
+        .aac-btn {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            touch-action: manipulation;
+        }
+        .aac-btn:active {
+            transform: scale(0.92);
+            box-shadow: inset 0 3px 6px rgba(0,0,0,0.1);
+        }
+        /* 顏色分類定義 (Fitzgerald Key) */
+        .color-blue { background-color: #eff6ff; border-color: #3b82f6; color: #1e3a8a; } /* 代名詞/人物 */
+        .color-green { background-color: #ecfdf5; border-color: #10b981; color: #064e3b; } /* 動作/意願 */
+        .color-orange { background-color: #fff7ed; border-color: #f97316; color: #7c2d12; } /* 物品/生理/生活 */
+        .color-purple { background-color: #faf5ff; border-color: #a855f7; color: #581c87; } /* 地點/空間 */
+        .color-pink { background-color: #fdf2f8; border-color: #ec4899; color: #701a75; } /* 情緒/感覺 */
+        .color-yellow { background-color: #fefce8; border-color: #eab308; color: #713f12; } /* 社交/禮貌 */
+        
+        /* 核心定位強調 */
+        .core-locked {
+            border-width: 3px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.15);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <header class="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center space-x-3">
+                <span class="text-3xl">🗣️</span>
+                <div>
+                    <h1 class="text-xl font-black text-slate-800 tracking-tight">AAC 智慧輔助溝通板</h1>
+                    <p class="text-xs text-slate-500 font-medium">動作計畫 (Motor Planning) 與 Fitzgerald Key 實作系統</p>
+                </div>
+            </div>
+            
+            <!-- 語音設定控制區 -->
+            <div class="flex items-center space-x-3 bg-slate-100 p-1.5 rounded-xl text-xs font-semibold">
+                <div class="flex items-center space-x-1">
+                    <label for="voiceSelect" class="text-slate-600 pl-1">語系:</label>
+                    <select id="voiceSelect" class="bg-white border border-slate-300 rounded px-1.5 py-1 text-slate-800 focus:outline-none"></select>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <span class="text-slate-500">語速:</span>
+                    <input type="range" id="rateRange" min="0.5" max="1.5" step="0.1" value="0.9" class="w-16 accent-blue-600">
+                </div>
+                <div class="flex items-center space-x-2">
+                    <span class="text-slate-500">音調:</span>
+                    <input type="range" id="pitchRange" min="0.5" max="1.5" step="0.1" value="1.0" class="w-16 accent-blue-600">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <section class="bg-slate-50 border-b border-slate-200 px-4 py-4 sticky top-[65px] z-40">
+        <div class="max-w-7xl mx-auto">
+            <div class="bg-white rounded-2xl border-2 border-slate-300 p-4 shadow-sm flex flex-col md:flex-row items-center gap-4">
+                <div class="text-sm font-bold text-slate-400 shrink-0 select-none">目前句帶：</div>
+                
+                <!-- 句帶詞彙展示區 -->
+                <div id="sentenceContainer" class="flex-1 flex flex-wrap gap-2 items-center min-h-[50px] p-2 bg-slate-50 rounded-xl border border-dashed border-slate-200 overflow-x-auto">
+                    <span class="text-slate-400 text-sm italic select-none">點擊下方按鈕開始組合溝通句子...</span>
+                </div>
+
+                <!-- 語音控制與清除按鈕 -->
+                <div class="flex items-center space-x-2 shrink-0 w-full md:w-auto justify-end">
+                    <button onclick="playWholeSentence()" class="flex-1 md:flex-initial bg-emerald-600 hover:bg-emerald-700 text-white font-black px-6 py-3.5 rounded-xl shadow-lg shadow-emerald-100 flex items-center justify-center space-x-2 transition-all active:scale-95 text-base">
+                        <span>🔊 朗讀整句</span>
+                    </button>
+                    <button onclick="clearLastWord()" class="bg-orange-100 hover:bg-orange-200 text-orange-700 font-bold px-3.5 py-3.5 rounded-xl transition-colors active:scale-95 text-sm" title="刪除最後一個詞">
+                        ⌫ 退格
+                    </button>
+                    <button onclick="clearWholeSentence()" class="bg-red-50 hover:bg-red-100 text-red-600 font-bold px-4 py-3.5 rounded-xl transition-colors active:scale-95 text-sm">
+                        清除全部
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 flex flex-col md:flex-row gap-6">
+        
+        <!-- 左側固定核心區 (永遠不變, 建立動作記憶/肌肉記憶) -->
+        <section class="w-full md:w-1/4 shrink-0">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm h-full flex flex-col">
+                <div class="text-xs font-black text-slate-500 uppercase tracking-wider mb-3 flex items-center justify-between">
+                    <span>📌 固定核心區 (Motor Planning)</span>
+                    <span class="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded text-[10px]">不可變動</span>
+                </div>
+                
+                <!-- 6個高頻核心按鍵，位置絕對固定 -->
+                <div class="grid grid-cols-2 md:grid-cols-1 gap-3 flex-1">
+                    <button onclick="addWord('我', 'color-blue')" class="aac-btn core-locked color-blue border-2 rounded-xl p-4 flex flex-col items-center justify-center text-center h-full">
+                        <span class="text-3xl mb-1">🙋‍♂️</span>
+                        <span class="font-black text-lg">我</span>
+                    </button>
+                    <button onclick="addWord('要', 'color-green')" class="aac-btn core-locked color-green border-2 rounded-xl p-4 flex flex-col items-center justify-center text-center h-full">
+                        <span class="text-3xl mb-1">👍</span>
+                        <span class="font-black text-lg">要</span>
+                    </button>
+                    <button onclick="addWord('不要', 'color-green')" class="aac-btn core-locked color-green border-2 rounded-xl p-4 flex flex-col items-center justify-center text-center h-full">
+                        <span class="text-3xl mb-1">👎</span>
+                        <span class="font-black text-lg">不要</span>
+                    </button>
+                    <button onclick="addWord('幫忙', 'color-green')" class="aac-btn core-locked color-green border-2 rounded-xl p-4 flex flex-col items-center justify-center text-center h-full">
+                        <span class="text-3xl mb-1">🤝</span>
+                        <span class="font-black text-lg">幫忙</span>
+                    </button>
+                    <button onclick="addWord('請', 'color-yellow')" class="aac-btn core-locked color-yellow border-2 rounded-xl p-4 flex flex-col items-center justify-center text-center h-full">
+                        <span class="text-3xl mb-1">🙏</span>
+                        <span class="font-black text-lg">請</span>
+                    </button>
+                    <button onclick="addWord('謝謝', 'color-yellow')" class="aac-btn core-locked color-yellow border-2 rounded-xl p-4 flex flex-col items-center justify-center text-center h-full">
+                        <span class="text-3xl mb-1">❤️</span>
+                        <span class="font-black text-lg">謝謝</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section class="flex-1 flex flex-col">
+            <!-- 頂部大分頁按鍵列 -->
+            <div class="flex flex-wrap gap-1.5 mb-4 bg-slate-200 p-1.5 rounded-2xl">
+                <button onclick="switchTab('people')" id="tab-people" class="tab-btn px-4 py-2.5 rounded-xl font-black text-sm transition-all shadow-sm bg-blue-600 text-white">
+                    👥 人物 (藍)
+                </button>
+                <button onclick="switchTab('actions')" id="tab-actions" class="tab-btn px-4 py-2.5 rounded-xl font-black text-sm transition-all text-slate-700 hover:bg-white/50">
+                    ⚡ 動作 (綠)
+                </button>
+                <button onclick="switchTab('needs')" id="tab-needs" class="tab-btn px-4 py-2.5 rounded-xl font-black text-sm transition-all text-slate-700 hover:bg-white/50">
+                    🍔 生理需求 (橘)
+                </button>
+                <button onclick="switchTab('school')" id="tab-school" class="tab-btn px-4 py-2.5 rounded-xl font-black text-sm transition-all text-slate-700 hover:bg-white/50">
+                    🎒 學校 (橘)
+                </button>
+                <button onclick="switchTab('places')" id="tab-places" class="tab-btn px-4 py-2.5 rounded-xl font-black text-sm transition-all text-slate-700 hover:bg-white/50">
+                    🗺️ 空間 (紫)
+                </button>
+                <button onclick="switchTab('feelings')" id="tab-feelings" class="tab-btn px-4 py-2.5 rounded-xl font-black text-sm transition-all text-slate-700 hover:bg-white/50">
+                    🧠 情緒感覺 (粉)
+                </button>
+                <button onclick="switchTab('social')" id="tab-social" class="tab-btn px-4 py-2.5 rounded-xl font-black text-sm transition-all text-slate-700 hover:bg-white/50">
+                    🌟 社交 (黃)
+                </button>
+            </div>
+
+            <!-- 動態詞彙板塊展示容器 -->
+            <div class="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm flex-1 min-h-[400px]">
+                
+                <!-- Tab: 人物與代名詞 (藍色區塊) -->
+                <div id="panel-people" class="vocab-panel grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                    <!-- 扣除"我"以外的其餘 11 個角色詞彙 -->
+                    <button onclick="addWord('你', 'color-blue')" class="aac-btn color-blue border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">👉</span>
+                        <span class="font-bold">你</span>
+                    </button>
+                    <button onclick="addWord('他/她', 'color-blue')" class="aac-btn color-blue border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🧑</span>
+                        <span class="font-bold">他/她</span>
+                    </button>
+                    <button onclick="addWord('我的', 'color-blue')" class="aac-btn color-blue border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🎒</span>
+                        <span class="font-bold">我的</span>
+                    </button>
+                    <button onclick="addWord('你的', 'color-blue')" class="aac-btn color-blue border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🎁</span>
+                        <span class="font-bold">你的</span>
+                    </button>
+                    <button onclick="addWord('他的', 'color-blue')" class="aac-btn color-blue border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🪁</span>
+                        <span class="font-bold">他的</span>
+                    </button>
+                    <button onclick="addWord('老師', 'color-blue')" class="aac-btn color-blue border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">👩‍🏫</span>
+                        <span class="font-bold">老師</span>
+                    </button>
+                    <button onclick="addWord('同學', 'color-blue')" class="aac-btn color-blue border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">👦👧</span>
+                        <span class="font-bold">同學</span>
+                    </button>
+                    <button onclick="addWord('爸爸', 'color-blue')" class="aac-btn color-blue border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">👨</span>
+                        <span class="font-bold">爸爸</span>
+                    </button>
+                    <button onclick="addWord('媽媽', 'color-blue')" class="aac-btn color-blue border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">👩</span>
+                        <span class="font-bold">媽媽</span>
+                    </button>
+                    <button onclick="addWord('阿公', 'color-blue')" class="aac-btn color-blue border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">👴</span>
+                        <span class="font-bold">阿公</span>
+                    </button>
+                    <button onclick="addWord('阿嬤', 'color-blue')" class="aac-btn color-blue border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">👵</span>
+                        <span class="font-bold">阿嬤</span>
+                    </button>
+                </div>
+
+                <!-- Tab: 核心動作與意願 (綠色區塊) -->
+                <div id="panel-actions" class="vocab-panel grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 hidden">
+                    <!-- 扣除"要, 不要, 幫忙"以外的動作詞彙 -->
+                    <button onclick="addWord('喜歡', 'color-green')" class="aac-btn color-green border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🥰</span>
+                        <span class="font-bold">喜歡</span>
+                    </button>
+                    <button onclick="addWord('不喜歡', 'color-green')" class="aac-btn color-green border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">😣</span>
+                        <span class="font-bold">不喜歡</span>
+                    </button>
+                    <button onclick="addWord('想', 'color-green')" class="aac-btn color-green border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">💭</span>
+                        <span class="font-bold">想</span>
+                    </button>
+                    <button onclick="addWord('可以', 'color-green')" class="aac-btn color-green border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🙆‍♀️</span>
+                        <span class="font-bold">可以</span>
+                    </button>
+                    <button onclick="addWord('不可以', 'color-green')" class="aac-btn color-green border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🙅‍♂️</span>
+                        <span class="font-bold">不可以</span>
+                    </button>
+                    <button onclick="addWord('去', 'color-green')" class="aac-btn color-green border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🚶‍♂️</span>
+                        <span class="font-bold">去</span>
+                    </button>
+                    <button onclick="addWord('看', 'color-green')" class="aac-btn color-green border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">👀</span>
+                        <span class="font-bold">看</span>
+                    </button>
+                    <button onclick="addWord('聽', 'color-green')" class="aac-btn color-green border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">👂</span>
+                        <span class="font-bold">聽</span>
+                    </button>
+                    <button onclick="addWord('玩', 'color-green')" class="aac-btn color-green border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🧩</span>
+                        <span class="font-bold">玩</span>
+                    </button>
+                    <button onclick="addWord('找', 'color-green')" class="aac-btn color-green border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🔍</span>
+                        <span class="font-bold">找</span>
+                    </button>
+                    <button onclick="addWord('洗', 'color-green')" class="aac-btn color-green border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🧼</span>
+                        <span class="font-bold">洗</span>
+                    </button>
+                </div>
+
+                <!-- Tab: 生理需求 (橘色區塊 - 包含飲食、衣物、生活生理) -->
+                <div id="panel-needs" class="vocab-panel hidden">
+                    <!-- 分類小標 -->
+                    <div class="mb-4">
+                        <span class="text-xs font-black text-orange-500 bg-orange-50 px-2 py-1 rounded-md">🍽️ 飲食 / 👕 衣物用品 / 🚽 生理生活</span>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 max-h-[480px] overflow-y-auto pr-1">
+                        <!-- 飲食需求 -->
+                        <button onclick="addWord('吃飯', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🍚</span>
+                            <span class="font-bold">吃飯</span>
+                        </button>
+                        <button onclick="addWord('喝水', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🥛</span>
+                            <span class="font-bold">喝水</span>
+                        </button>
+                        <button onclick="addWord('口渴', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🥵</span>
+                            <span class="font-bold">口渴</span>
+                        </button>
+                        <button onclick="addWord('肚子餓', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">😋</span>
+                            <span class="font-bold">肚子餓</span>
+                        </button>
+                        <button onclick="addWord('餅乾', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🍪</span>
+                            <span class="font-bold">餅乾</span>
+                        </button>
+                        <button onclick="addWord('麵包', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🍞</span>
+                            <span class="font-bold">麵包</span>
+                        </button>
+                        <button onclick="addWord('牛奶', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🥛</span>
+                            <span class="font-bold">牛奶</span>
+                        </button>
+                        <button onclick="addWord('水果', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🍎</span>
+                            <span class="font-bold">水果</span>
+                        </button>
+                        <button onclick="addWord('湯', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🥣</span>
+                            <span class="font-bold">湯</span>
+                        </button>
+                        <button onclick="addWord('麵', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🍜</span>
+                            <span class="font-bold">麵</span>
+                        </button>
+                        <button onclick="addWord('點心', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🍰</span>
+                            <span class="font-bold">點心</span>
+                        </button>
+                        <!-- 衣物用品 -->
+                        <button onclick="addWord('穿衣服', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">👕</span>
+                            <span class="font-bold">穿衣服</span>
+                        </button>
+                        <button onclick="addWord('外套', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🧥</span>
+                            <span class="font-bold">外套</span>
+                        </button>
+                        <button onclick="addWord('鞋子', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">👟</span>
+                            <span class="font-bold">鞋子</span>
+                        </button>
+                        <button onclick="addWord('帽子', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🧢</span>
+                            <span class="font-bold">帽子</span>
+                        </button>
+                        <button onclick="addWord('水壺', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🍶</span>
+                            <span class="font-bold">水壺</span>
+                        </button>
+                        <button onclick="addWord('書包', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🎒</span>
+                            <span class="font-bold">書包</span>
+                        </button>
+                        <button onclick="addWord('襪子', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🧦</span>
+                            <span class="font-bold">襪子</span>
+                        </button>
+                        <button onclick="addWord('衛生紙', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🧻</span>
+                            <span class="font-bold">衛生紙</span>
+                        </button>
+                        <button onclick="addWord('換尿布', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">👶</span>
+                            <span class="font-bold">換尿布</span>
+                        </button>
+                        <button onclick="addWord('雨衣', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🧥🌧️</span>
+                            <span class="font-bold">雨衣</span>
+                        </button>
+                        <button onclick="addWord('小被被', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🛌</span>
+                            <span class="font-bold">小被被</span>
+                        </button>
+                        <!-- 生理生活 -->
+                        <button onclick="addWord('上廁所', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🚽</span>
+                            <span class="font-bold">上廁所</span>
+                        </button>
+                        <button onclick="addWord('尿尿', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">💦</span>
+                            <span class="font-bold">尿尿</span>
+                        </button>
+                        <button onclick="addWord('大便', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">💩</span>
+                            <span class="font-bold">大便</span>
+                        </button>
+                        <button onclick="addWord('洗手', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🙌🧼</span>
+                            <span class="font-bold">洗手</span>
+                        </button>
+                        <button onclick="addWord('刷牙', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🪥</span>
+                            <span class="font-bold">刷牙</span>
+                        </button>
+                        <button onclick="addWord('洗澡', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🛀</span>
+                            <span class="font-bold">洗澡</span>
+                        </button>
+                        <button onclick="addWord('睡覺', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">😴</span>
+                            <span class="font-bold">睡覺</span>
+                        </button>
+                        <button onclick="addWord('吹頭髮', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">💨💨</span>
+                            <span class="font-bold">吹頭髮</span>
+                        </button>
+                        <button onclick="addWord('梳頭', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🪮</span>
+                            <span class="font-bold">梳頭</span>
+                        </button>
+                        <button onclick="addWord('剪指甲', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">✂️</span>
+                            <span class="font-bold">剪指甲</span>
+                        </button>
+                        <button onclick="addWord('擤鼻涕', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl mb-1.5">🤧</span>
+                            <span class="font-bold">擤鼻涕</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tab: 學校與學習活動 (橘色區塊) -->
+                <div id="panel-school" class="vocab-panel grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 hidden">
+                    <button onclick="addWord('上課', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🔔</span>
+                        <span class="font-bold">上課</span>
+                    </button>
+                    <button onclick="addWord('下課', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🏃‍♂️</span>
+                        <span class="font-bold">下課</span>
+                    </button>
+                    <button onclick="addWord('排隊', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🚶‍♂️🚶‍♀️🚶‍♂️</span>
+                        <span class="font-bold">排隊</span>
+                    </button>
+                    <button onclick="addWord('點名', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🙋‍♂️📋</span>
+                        <span class="font-bold">點名</span>
+                    </button>
+                    <button onclick="addWord('放好', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">📥</span>
+                        <span class="font-bold">放好</span>
+                    </button>
+                    <button onclick="addWord('拿出來', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">📤</span>
+                        <span class="font-bold">拿出來</span>
+                    </button>
+                    <button onclick="addWord('收起來', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">📦</span>
+                        <span class="font-bold">收起來</span>
+                    </button>
+                    <button onclick="addWord('寫字', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">✍️</span>
+                        <span class="font-bold">寫字</span>
+                    </button>
+                    <button onclick="addWord('畫畫', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🎨</span>
+                        <span class="font-bold">畫畫</span>
+                    </button>
+                    <button onclick="addWord('看書', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">📖</span>
+                        <span class="font-bold">看書</span>
+                    </button>
+                    <button onclick="addWord('剪紙', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">✂️📄</span>
+                        <span class="font-bold">剪紙</span>
+                    </button>
+                    <button onclick="addWord('拼圖', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🧩</span>
+                        <span class="font-bold">拼圖</span>
+                    </button>
+                    <button onclick="addWord('積木', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🧱</span>
+                        <span class="font-bold">積木</span>
+                    </button>
+                    <button onclick="addWord('黏土', 'color-orange')" class="aac-btn color-orange border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🏺</span>
+                        <span class="font-bold">黏土</span>
+                    </button>
+                </div>
+
+                <!-- Tab: 空間、地點與交通 (紫色區塊) -->
+                <div id="panel-places" class="vocab-panel grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 hidden">
+                    <button onclick="addWord('家裡', 'color-purple')" class="aac-btn color-purple border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🏠</span>
+                        <span class="font-bold">家裡</span>
+                    </button>
+                    <button onclick="addWord('學校', 'color-purple')" class="aac-btn color-purple border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🏫</span>
+                        <span class="font-bold">學校</span>
+                    </button>
+                    <button onclick="addWord('教室', 'color-purple')" class="aac-btn color-purple border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🪑🏫</span>
+                        <span class="font-bold">教室</span>
+                    </button>
+                    <button onclick="addWord('公園', 'color-purple')" class="aac-btn color-purple border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🛝</span>
+                        <span class="font-bold">公園</span>
+                    </button>
+                    <button onclick="addWord('超市', 'color-purple')" class="aac-btn color-purple border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🛒</span>
+                        <span class="font-bold">超市</span>
+                    </button>
+                    <button onclick="addWord('醫院', 'color-purple')" class="aac-btn color-purple border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🏥</span>
+                        <span class="font-bold">醫院</span>
+                    </button>
+                    <button onclick="addWord('廁所', 'color-purple')" class="aac-btn color-purple border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🚽🚪</span>
+                        <span class="font-bold">廁所</span>
+                    </button>
+                    <button onclick="addWord('保健室', 'color-purple')" class="aac-btn color-purple border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🩹🛏️</span>
+                        <span class="font-bold">保健室</span>
+                    </button>
+                    <button onclick="addWord('坐車', 'color-purple')" class="aac-btn color-purple border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🚗</span>
+                        <span class="font-bold">坐車</span>
+                    </button>
+                    <button onclick="addWord('捷運站', 'color-purple')" class="aac-btn color-purple border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🚇</span>
+                        <span class="font-bold">捷運站</span>
+                    </button>
+                    <button onclick="addWord('加值悠遊卡', 'color-purple')" class="aac-btn color-purple border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">💳</span>
+                        <span class="font-bold text-sm">加值悠遊卡</span>
+                    </button>
+                    <button onclick="addWord('紅綠燈', 'color-purple')" class="aac-btn color-purple border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🚦</span>
+                        <span class="font-bold">紅綠燈</span>
+                    </button>
+                </div>
+
+                <!-- Tab: 情緒與感覺 (粉色區塊) -->
+                <div id="panel-feelings" class="vocab-panel grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 hidden">
+                    <!-- 心理情緒 -->
+                    <button onclick="addWord('開心', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">😊</span>
+                        <span class="font-bold">開心</span>
+                    </button>
+                    <button onclick="addWord('生氣', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">😡</span>
+                        <span class="font-bold">生氣</span>
+                    </button>
+                    <button onclick="addWord('難過', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">😢</span>
+                        <span class="font-bold">難過</span>
+                    </button>
+                    <button onclick="addWord('想哭', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">😭</span>
+                        <span class="font-bold">想哭</span>
+                    </button>
+                    <button onclick="addWord('害怕', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">😰</span>
+                        <span class="font-bold">害怕</span>
+                    </button>
+                    <button onclick="addWord('緊張', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🥺</span>
+                        <span class="font-bold">緊張</span>
+                    </button>
+                    <button onclick="addWord('無聊', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">😑</span>
+                        <span class="font-bold">無聊</span>
+                    </button>
+                    <button onclick="addWord('嚇一跳', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">😱</span>
+                        <span class="font-bold">嚇一跳</span>
+                    </button>
+                    <button onclick="addWord('委屈', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🥺🌧️</span>
+                        <span class="font-bold">委屈</span>
+                    </button>
+                    <button onclick="addWord('害羞', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">😳</span>
+                        <span class="font-bold">害羞</span>
+                    </button>
+                    <!-- 生理狀態 -->
+                    <button onclick="addWord('很痛', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">💥🤕</span>
+                        <span class="font-bold">很痛</span>
+                    </button>
+                    <button onclick="addWord('癢癢', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🦟💥</span>
+                        <span class="font-bold">癢癢</span>
+                    </button>
+                    <button onclick="addWord('想吐', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🤮</span>
+                        <span class="font-bold">想吐</span>
+                    </button>
+                    <button onclick="addWord('累了', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🥱</span>
+                        <span class="font-bold">累了</span>
+                    </button>
+                    <button onclick="addWord('不舒服', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🤒</span>
+                        <span class="font-bold">不舒服</span>
+                    </button>
+                    <button onclick="addWord('好熱', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🥵☀️</span>
+                        <span class="font-bold">好熱</span>
+                    </button>
+                    <button onclick="addWord('好冷', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🥶❄️</span>
+                        <span class="font-bold">好冷</span>
+                    </button>
+                    <button onclick="addWord('太吵', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🙉📢</span>
+                        <span class="font-bold">太吵</span>
+                    </button>
+                    <button onclick="addWord('太亮', 'color-pink')" class="aac-btn color-pink border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🙈💡</span>
+                        <span class="font-bold">太亮</span>
+                    </button>
+                </div>
+
+                <!-- Tab: 社交互動與禮貌 (黃色區塊) -->
+                <div id="panel-social" class="vocab-panel grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 hidden">
+                    <!-- 排除固定核心區的 "請, 謝謝" -->
+                    <button onclick="addWord('對不起', 'color-yellow')" class="aac-btn color-yellow border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🙇‍♂️</span>
+                        <span class="font-bold">對不起</span>
+                    </button>
+                    <button onclick="addWord('沒關係', 'color-yellow')" class="aac-btn color-yellow border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">👌</span>
+                        <span class="font-bold">沒關係</span>
+                    </button>
+                    <button onclick="addWord('早安', 'color-yellow')" class="aac-btn color-yellow border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🌅</span>
+                        <span class="font-bold">早安</span>
+                    </button>
+                    <button onclick="addWord('再見', 'color-yellow')" class="aac-btn color-yellow border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">👋</span>
+                        <span class="font-bold">再見</span>
+                    </button>
+                    <button onclick="addWord('一起玩', 'color-yellow')" class="aac-btn color-yellow border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🎈🧑‍🤝‍🧑</span>
+                        <span class="font-bold">一起玩</span>
+                    </button>
+                    <button onclick="addWord('借我玩', 'color-yellow')" class="aac-btn color-yellow border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🪁🤲</span>
+                        <span class="font-bold">借我玩</span>
+                    </button>
+                    <button onclick="addWord('可以嗎', 'color-yellow')" class="aac-btn color-yellow border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">❓🤔</span>
+                        <span class="font-bold">可以嗎</span>
+                    </button>
+                    <button onclick="addWord('好棒', 'color-yellow')" class="aac-btn color-yellow border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">✨👏</span>
+                        <span class="font-bold">好棒</span>
+                    </button>
+                    <button onclick="addWord('借過', 'color-yellow')" class="aac-btn color-yellow border-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center">
+                        <span class="text-3xl mb-1.5">🏃‍♂️👉</span>
+                        <span class="font-bold">借過</span>
+                    </button>
+                </div>
+
+            </div>
+        </section>
+    </main>
+
+    <section class="bg-slate-100 border-t border-slate-200 py-8 px-4">
+        <div class="max-w-7xl mx-auto">
+            <h2 class="text-lg font-black text-slate-700 mb-4 flex items-center gap-2">
+                <span>💡 視覺化策略引導與情境訓練範本</span>
+            </h2>
+            
+            <div class="grid md:grid-cols-2 gap-6">
+                <!-- 範本一：洗手工作分析 -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <h3 class="font-bold text-slate-800 mb-3 flex items-center justify-between text-sm">
+                        <span>🧼 自理訓練：洗手工作分析步驟</span>
+                        <button onclick="playTask('wash')" class="text-xs bg-blue-50 text-blue-600 px-2 py-1 rounded font-bold hover:bg-blue-100">連續朗讀步驟</button>
+                    </h3>
+                    <div class="grid grid-cols-5 gap-2 text-center text-xs">
+                        <div class="p-2 bg-slate-50 rounded-xl border border-slate-200">
+                            <span class="text-lg">💦</span>
+                            <p class="font-bold mt-1 text-slate-700">1. 濕</p>
+                        </div>
+                        <div class="p-2 bg-slate-50 rounded-xl border border-slate-200">
+                            <span class="text-lg">🧼</span>
+                            <p class="font-bold mt-1 text-slate-700">2. 搓</p>
+                        </div>
+                        <div class="p-2 bg-slate-50 rounded-xl border border-slate-200">
+                            <span class="text-lg">🌊</span>
+                            <p class="font-bold mt-1 text-slate-700">3. 沖</p>
+                        </div>
+                        <div class="p-2 bg-slate-50 rounded-xl border border-slate-200">
+                            <span class="text-lg">🤲</span>
+                            <p class="font-bold mt-1 text-slate-700">4. 捧</p>
+                        </div>
+                        <div class="p-2 bg-slate-50 rounded-xl border border-slate-200">
+                            <span class="text-lg">🧻</span>
+                            <p class="font-bold mt-1 text-slate-700">5. 擦</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 範本二：痛覺標籤化引導 -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <h3 class="font-bold text-slate-800 mb-3 flex items-center justify-between text-sm">
+                        <span>🚨 危機引導：生理疼痛與尋求幫忙 (標籤化情緒)</span>
+                        <button onclick="applySequence(['我', '很痛', '幫忙'])" class="text-xs bg-red-50 text-red-600 px-2.5 py-1 rounded font-bold hover:bg-red-100">自動填入句帶</button>
+                    </h3>
+                    <p class="text-xs text-slate-500 leading-relaxed mb-3">
+                        當自閉症個案身體不適、挫折時，引導其照順序按壓：<br>
+                        <strong class="text-blue-600">我 (代名詞)</strong> ➡️ <strong class="text-pink-600">很痛 (感覺)</strong> ➡️ <strong class="text-emerald-600">幫忙 (核心詞)</strong>。將生理不適化為明確溝通。
+                    </p>
+                    <div class="flex items-center space-x-3 text-sm">
+                        <span class="bg-blue-100 text-blue-700 px-3 py-1.5 rounded-lg font-black">1. 我 🙋‍♂️</span>
+                        <span class="text-slate-400">➡️</span>
+                        <span class="bg-pink-100 text-pink-700 px-3 py-1.5 rounded-lg font-black">2. 很痛 🤕</span>
+                        <span class="text-slate-400">➡️</span>
+                        <span class="bg-emerald-100 text-emerald-700 px-3 py-1.5 rounded-lg font-black">3. 幫忙 🤝</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 頁尾宣告 -->
+    <footer class="bg-slate-900 text-slate-400 text-xs py-6 text-center select-none border-t border-slate-800">
+        <p class="mb-1">© AAC 智慧互動式溝通板系統 - 建立肌肉運動記憶的最佳數位媒介</p>
+        <p>基於自閉症視覺提示、動作計畫、費茲傑羅金鑰概念優化開發</p>
+    </footer>
+
+    <script>
+        // 核心句帶狀態儲存
+        let activeSentence = [];
+
+        // 預設語系對應：中文為繁體(zh-TW)，若有其他多語系視使用者系統環境動態填入
+        let availableVoices = [];
+        const voiceSelect = document.getElementById('voiceSelect');
+        const rateRange = document.getElementById('rateRange');
+        const pitchRange = document.getElementById('pitchRange');
+
+        // 初始化 Web Speech API 語音引擎
+        function initSpeechEngine() {
+            if (!('speechSynthesis' in window)) {
+                console.warn('此瀏覽器不支援 Web Speech API 語音播放。');
+                return;
+            }
+
+            function loadVoices() {
+                availableVoices = window.speechSynthesis.getVoices();
+                voiceSelect.innerHTML = '';
+                
+                // 優先篩選出繁體中文、簡體中文、台語標記或英文
+                const priorityLocales = ['zh-tw', 'zh-hk', 'zh-cn', 'en-us', 'en-gb'];
+                
+                // 將語音依優先度排序
+                let sortedVoices = [...availableVoices].sort((a, b) => {
+                    const aLang = a.lang.toLowerCase();
+                    const bLang = b.lang.toLowerCase();
+                    const aPriority = priorityLocales.findIndex(locale => aLang.includes(locale));
+                    const bPriority = priorityLocales.findIndex(locale => bLang.includes(locale));
+                    
+                    // 沒找到的排在後面
+                    const aVal = aPriority === -1 ? 999 : aPriority;
+                    const bVal = bPriority === -1 ? 999 : bPriority;
+                    return aVal - bVal;
+                });
+
+                sortedVoices.forEach((voice, index) => {
+                    const option = document.createElement('option');
+                    option.value = index;
+                    option.textContent = `${voice.name} (${voice.lang})`;
+                    voiceSelect.appendChild(option);
+                });
+            }
+
+            loadVoices();
+            if (window.speechSynthesis.onvoiceschanged !== undefined) {
+                window.speechSynthesis.onvoiceschanged = loadVoices;
+            }
+        }
+
+        // 播放單一詞彙語音
+        function speakWord(text) {
+            if (!('speechSynthesis' in window)) return;
+            
+            // 每次播新聲音時先中斷之前的，避免累積延遲 (對觸控反饋極重要)
+            window.speechSynthesis.cancel();
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            
+            // 設定所選語音
+            if (availableVoices.length > 0 && voiceSelect.value !== '') {
+                const selectedIdx = parseInt(voiceSelect.value);
+                if (availableVoices[selectedIdx]) {
+                    utterance.voice = availableVoices[selectedIdx];
+                }
+            }
+            
+            utterance.rate = parseFloat(rateRange.value);
+            utterance.pitch = parseFloat(pitchRange.value);
+            
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // 點擊詞彙：加入句帶、呈現視覺回饋、並立即發音
+        function addWord(word, colorClass) {
+            activeSentence.push({ word, colorClass });
+            renderSentenceBar();
+            speakWord(word);
+        }
+
+        // 重新繪製頂部句帶
+        function renderSentenceBar() {
+            const container = document.getElementById('sentenceContainer');
+            container.innerHTML = '';
+
+            if (activeSentence.length === 0) {
+                container.innerHTML = `<span class="text-slate-400 text-sm italic select-none">點擊下方按鈕開始組合溝通句子...</span>`;
+                return;
+            }
+
+            activeSentence.forEach((item, index) => {
+                const badge = document.createElement('div');
+                // 依據原本的 Fitzgerald Key 色系呈現在句帶上，維持一致的視覺線索
+                badge.className = `flex items-center space-x-1 border-2 ${item.colorClass} px-3 py-1.5 rounded-xl font-black text-sm shadow-sm animate-fade-in`;
+                
+                const textSpan = document.createElement('span');
+                textSpan.innerText = item.word;
+                
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'text-slate-400 hover:text-red-500 font-bold pl-1 select-none focus:outline-none';
+                deleteBtn.innerHTML = '×';
+                deleteBtn.onclick = (e) => {
+                    e.stopPropagation(); // 阻止觸發整句播放
+                    removeWordAt(index);
+                };
+
+                badge.appendChild(textSpan);
+                badge.appendChild(deleteBtn);
+                
+                // 點擊句帶中的個別字，也可以再次單獨發音
+                badge.onclick = () => speakWord(item.word);
+
+                container.appendChild(badge);
+            });
+        }
+
+        // 退格：刪除最後一個詞
+        function clearLastWord() {
+            if (activeSentence.length > 0) {
+                activeSentence.pop();
+                renderSentenceBar();
+            }
+        }
+
+        // 清除全部句帶
+        function clearWholeSentence() {
+            activeSentence = [];
+            renderSentenceBar();
+        }
+
+        // 刪除特定索引的詞彙
+        function removeWordAt(index) {
+            activeSentence.splice(index, 1);
+            renderSentenceBar();
+        }
+
+        // 播放整句語意串接
+        function playWholeSentence() {
+            if (activeSentence.length === 0) {
+                speakWord('請先選取詞彙');
+                return;
+            }
+            
+            // 串接全部詞彙文字
+            const fullText = activeSentence.map(item => item.word).join('');
+            speakWord(fullText);
+        }
+
+        // 分頁切換控制
+        function switchTab(tabId) {
+            // 隱藏所有面板
+            document.querySelectorAll('.vocab-panel').forEach(panel => {
+                panel.classList.add('hidden');
+            });
+            // 取消所有分頁按鍵的選取樣式
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.className = 'tab-btn px-4 py-2.5 rounded-xl font-black text-sm transition-all text-slate-700 hover:bg-white/50';
+            });
+
+            // 顯示指定面板
+            document.getElementById(`panel-${tabId}`).classList.remove('hidden');
+            // 設定當前選取分頁按鍵的高亮樣式
+            const activeBtn = document.getElementById(`tab-${tabId}`);
+            
+            // 依據不同分類套用 Fitzgerald Key 經典配色，強化顏色搜尋
+            if (tabId === 'people') activeBtn.className = 'tab-btn px-4 py-2.5 rounded-xl font-black text-sm transition-all shadow-sm bg-blue-600 text-white';
+            else if (tabId === 'actions') activeBtn.className = 'tab-btn px-4 py-2.5 rounded-xl font-black text-sm transition-all shadow-sm bg-emerald-600 text-white';
+            else if (tabId === 'needs') activeBtn.className = 'tab-btn px-4 py-2.5 rounded-xl font-black text-sm transition-all shadow-sm bg-orange-600 text-white';
+            else if (tabId === 'school') activeBtn.className = 'tab-btn px-4 py-2.5 rounded-xl font-black text-sm transition-all shadow-sm bg-orange-600 text-white';
+            else if (tabId === 'places') activeBtn.className = 'tab-btn px-4 py-2.5 rounded-xl font-black text-sm transition-all shadow-sm bg-purple-600 text-white';
+            else if (tabId === 'feelings') activeBtn.className = 'tab-btn px-4 py-2.5 rounded-xl font-black text-sm transition-all shadow-sm bg-pink-600 text-white';
+            else if (tabId === 'social') activeBtn.className = 'tab-btn px-4 py-2.5 rounded-xl font-black text-sm transition-all shadow-sm bg-yellow-600 text-white';
+        }
+
+        // 視覺化引導一鍵應用序列
+        function applySequence(wordsArray) {
+            activeSentence = []; // 清除舊有的
+            
+            // 對應顏色樣式對照表
+            const colorMapping = {
+                '我': 'color-blue',
+                '很痛': 'color-pink',
+                '幫忙': 'color-green'
+            };
+
+            wordsArray.forEach(word => {
+                const colorClass = colorMapping[word] || 'color-orange';
+                activeSentence.push({ word, colorClass });
+            });
+
+            renderSentenceBar();
+            playWholeSentence();
+        }
+
+        // 工作分析步驟連續朗讀
+        function playTask(type) {
+            if (type === 'wash') {
+                speakWord('洗手步驟：濕，搓，沖，捧，擦。');
+            }
+        }
+
+        // 初始化
+        window.onload = function() {
+            initSpeechEngine();
+        };
+    </script>
+</body>
+</html>
